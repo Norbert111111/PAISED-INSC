@@ -59,6 +59,20 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 .sendbox h3{font-size:20px;color:var(--navy);margin-bottom:6px}
 .sendbox p{margin:6px auto;color:var(--mut);max-width:52ch}
 .again{margin-top:14px;font:600 14px Inter,sans-serif;background:var(--surface);border:1px solid #cfd6e2;color:var(--ink);border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer}
+.idbox{border:1px dashed #b9c4d6;border-radius:10px;padding:16px;background:#f8fafc}
+.idbox h3{font:600 14px Inter,sans-serif;color:var(--ink);margin:0 0 4px}
+.idbox>p{margin:0 0 12px;font-size:13px;color:var(--mut)}
+.idacts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.up{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;border-radius:8px;border:1px solid #cfd6e2;background:var(--surface);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.up.cam{background:var(--navy);border-color:var(--navy);color:#fff}
+.up svg{width:18px;height:18px;flex:none}
+.up input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.up:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+.prev{display:flex;align-items:center;gap:14px;margin-top:14px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.prev img{width:96px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex:none}
+.prev .pdf{width:96px;height:64px;border-radius:6px;background:#fdecea;color:var(--bad);display:grid;place-items:center;font:700 15px Inter,sans-serif;flex:none}
+.prev{flex-wrap:wrap}.prev div{flex:1 1 120px;font-size:13px}.prev b{display:block;font-size:14px;overflow-wrap:anywhere}
+.prev button{font:600 13px Inter,sans-serif;background:none;border:1px solid #cfd6e2;border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer;color:var(--bad)}
 footer{color:var(--mut);text-align:center;padding:20px 16px;font-size:12.5px;border-top:1px solid var(--border);background:var(--surface)}
 </style>
 </head>
@@ -83,6 +97,16 @@ footer{color:var(--mut);text-align:center;padding:20px 16px;font-size:12.5px;bor
 <label>Téléphone <i>*</i><input name="tel" type="tel" required placeholder="+243 …" autocomplete="tel" inputmode="tel"></label>
 <label>WhatsApp<input name="whatsapp" type="tel" placeholder="Si différent du téléphone" inputmode="tel"></label>
 <label>Adresse e-mail<input name="email" type="email" autocomplete="email"></label>
+<div class="full idbox" id="idbox">
+<h3>Pièce d'identité <i class="req">*</i></h3>
+<p>Choisissez le type de pièce, puis prenez-la en photo ou importez un fichier existant (photo ou PDF). Assurez-vous que le nom et la photo sont bien lisibles.</p>
+<label>Type de pièce <i>*</i><select name="pieceType" id="pieceType" required><option value="">Choisir</option><option>Carte d'électeur</option><option>Carte d'étudiant</option><option>Passeport</option></select></label>
+<div class="idacts">
+<label class="up cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>Prendre une photo<input type="file" id="fileCam" accept="image/*" capture="environment"></label>
+<label class="up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Importer une photo ou un PDF<input type="file" id="fileUp" accept="image/*,application/pdf"></label>
+</div>
+<div class="prev" id="prev" hidden><span id="prevThumb"></span><div><b id="prevName"></b><span id="prevInfo"></span></div><button type="button" id="prevDel">Retirer</button></div>
+</div>
 </div></fieldset>
 
 <fieldset><legend><b>2</b>Origine</legend><div class="grid">
@@ -139,7 +163,7 @@ footer{color:var(--mut);text-align:center;padding:20px 16px;font-size:12.5px;bor
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js";
-import { getDatabase, ref, push, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-database.js";
+import { getDatabase, ref, push, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-database.js";
 const firebaseConfig = {
   apiKey: "AIzaSyArEB0lH1tz3OOvrgKzL0cypYfMpQVgPm0",
   authDomain: "maison-iot-b0dd6.firebaseapp.com",
@@ -152,7 +176,13 @@ const firebaseConfig = {
 };
 const BASE = "PAISEDRDC";
 const db = getDatabase(initializeApp(firebaseConfig));
-window.saveInscription = d => push(ref(db, BASE + "/inscriptions"), { ...d, date: serverTimestamp() });
+window.saveInscription = (d, piece) => {
+  const key = push(ref(db, BASE + "/inscriptions")).key;
+  const w = {};
+  w["inscriptions/" + key] = { ...d, date: serverTimestamp() };
+  if (piece) w["pieces/" + key] = { ...piece, date: serverTimestamp() };
+  return update(ref(db, BASE), w);
+};
 </script>
 <script>
 {
@@ -172,9 +202,33 @@ $('province').addEventListener('change',e=>{const p=e.target.value;ville.innerHT
 const toggle=(box,inp,on)=>{$(box).hidden=!on;$(inp).required=on;if(!on)$(inp).value=''};
 ville.addEventListener('change',()=>toggle('autreVilleBox','villeAutre',ville.value==='Autre ville'));
 $('institution').addEventListener('change',e=>toggle('autreInstBox','institutionAutre',e.target.value==='Autre'));
+// --- Pièce d'identité : photo (caméra ou galerie) ou PDF ---
+let piece=null;
+const MAX_PDF=2*1024*1024;
+const readURL=file=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(file)});
+function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.72))};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('IMAGE'))};im.src=u})}
+const kb=n=>n>1048576?(n/1048576).toFixed(1).replace('.',',')+' Mo':Math.max(1,Math.round(n/1024))+' Ko';
+async function takeFile(file){
+if(!file)return;
+try{
+if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
+if(file.size>MAX_PDF){say('Ce PDF est trop lourd ('+kb(file.size)+', maximum 2 Mo). Prenez plutôt une photo de la pièce.','err');return}
+piece={format:'PDF',mime:'application/pdf',nom:file.name,data:await readURL(file)};
+}else{
+const data=await shrink(file);piece={format:'Photo',mime:'image/jpeg',nom:file.name||'photo.jpg',data};
+}
+piece.taille=Math.round(piece.data.length*3/4);
+$('prevThumb').innerHTML=piece.format==='PDF'?'<span class="pdf">PDF</span>':'<img alt="Aperçu de la pièce" src="'+piece.data+'">';
+$('prevName').textContent=piece.format==='PDF'?piece.nom:'Photo de la pièce';
+$('prevInfo').textContent=piece.format+' · '+kb(piece.taille);
+$('prev').hidden=false;say('','');st.textContent='Pièce ajoutée. Continuez à remplir la fiche.';
+}catch(e){piece=null;say("Impossible de lire ce fichier. Essayez une autre photo (format JPG ou PNG) ou un PDF.",'err')}
+}
+['fileCam','fileUp'].forEach(id=>$(id).addEventListener('change',e=>{takeFile(e.target.files[0]);e.target.value=''}));
+$('prevDel').addEventListener('click',()=>{piece=null;$('prev').hidden=true;$('prevThumb').innerHTML=''});
 const f=$('f'),st=$('status'),st2=$('st2'),go=$('go');
 const say=(t,c)=>{st.textContent=t;st.className='note'+(c?' '+c:'');st2.textContent=t;st2.className='note'+(c?' '+c:'');st2.hidden=!t};
-const KEYS=["nom","postnom","prenom","sexe","naissance","tel","whatsapp","email","province","ville","villeAutre","institutionOrigine","arrivee","institution","institutionAutre","filiere","promotion","matricule","statut","commune","logement","besoins","precisions","contactNom","contactTel","contactLien"];
+const KEYS=["nom","postnom","prenom","sexe","naissance","tel","whatsapp","email","pieceType","province","ville","villeAutre","institutionOrigine","arrivee","institution","institutionAutre","filiere","promotion","matricule","statut","commune","logement","besoins","precisions","contactNom","contactTel","contactLien"];
 const clean=s=>(s||'').replace(/\s+/g,' ').trim();
 function read(){const d={};for(const k of KEYS){const cb=f.querySelectorAll(`input[type=checkbox][name=${k}]`);d[k]=cb.length?[...cb].filter(c=>c.checked).map(c=>c.value).join(', '):clean(f.elements[k].value)}
 d.nom=d.nom.toUpperCase();d.postnom=d.postnom.toUpperCase();
@@ -188,16 +242,18 @@ e.preventDefault();
 if($('hp').value)return;
 const bad=[...f.querySelectorAll('[required]')].find(el=>!el.disabled&&(el.type==='checkbox'?!el.checked:!el.value.trim()));
 if(bad){say('Merci de remplir tous les champs marqués *.','err');bad.focus();bad.scrollIntoView({block:'center'});return}
+if(!piece){say("Ajoutez la photo ou le PDF de votre pièce d'identité (bouton « Prendre une photo » ou « Importer »).",'err');$('idbox').scrollIntoView({block:'center'});return}
 if(f.elements.tel.value.replace(/\D/g,'').length<9){say('Le numéro de téléphone semble incomplet.','err');f.elements.tel.focus();return}
 go.disabled=true;go.textContent='Envoi en cours…';
 try{
 if(!window.saveInscription)throw new Error('PAS_PRET');
-await Promise.race([window.saveInscription(read()),new Promise((_,k)=>setTimeout(()=>k(new Error('DELAI')),20000))]);
+const d=read();d.pieceFormat=piece.format;
+await Promise.race([window.saveInscription(d,{type:d.pieceType,format:piece.format,mime:piece.mime,nom:piece.nom,taille:piece.taille,data:piece.data}),new Promise((_,k)=>setTimeout(()=>k(new Error('DELAI')),60000))]);
 f.hidden=true;$('done').hidden=false;say('Fiche envoyée avec succès.','ok');st2.hidden=true;
 $('done').focus();$('done').scrollIntoView({block:'center'});
 }catch(err){const m=String(err&&(err.code||err.message)||'');console.error(err);say(/PERMISSION|permission/.test(m)?"Envoi refusé par la base Firebase (règles de la Realtime Database).":m==='PAS_PRET'?"La page n'a pas pu se connecter à la base. Ouvrez-la par son lien internet (pas par double-clic) et réessayez.":m==='DELAI'?"Pas de réponse de la base : vérifiez votre connexion internet et réessayez.":"L'envoi a échoué ("+m+"). Réessayez.",'err');go.disabled=false;go.textContent='Envoyer ma fiche'}
 });
-$('again').addEventListener('click',()=>{f.reset();ville.disabled=true;ville.innerHTML='<option value="">Choisir d\'abord la province</option>';toggle('autreVilleBox','villeAutre',false);toggle('autreInstBox','institutionAutre',false);f.hidden=false;$('done').hidden=true;go.disabled=false;go.textContent='Envoyer ma fiche';say('Les champs marqués * sont obligatoires.','');window.scrollTo(0,0)});
+$('again').addEventListener('click',()=>{f.reset();piece=null;$('prev').hidden=true;$('prevThumb').innerHTML='';ville.disabled=true;ville.innerHTML='<option value="">Choisir d\'abord la province</option>';toggle('autreVilleBox','villeAutre',false);toggle('autreInstBox','institutionAutre',false);f.hidden=false;$('done').hidden=true;go.disabled=false;go.textContent='Envoyer ma fiche';say('Les champs marqués * sont obligatoires.','');window.scrollTo(0,0)});
 }
 </script>
 </body>
